@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "AI Website Translator",
+  "version": "1.0.0",
+  "description": "Translate web pages seamlessly using OpenAI or Google Gemini.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "index.html"
+  },
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/index.tsx"]
+    }
+  ]
+}
