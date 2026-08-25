@@ -1,76 +1,84 @@
-# AI Website Translator Chrome Extension (AI 웹사이트 번역 크롬 확장 프로그램)
+# Local AI Translator (로컬 AI 번역 · YouTube 요약 크롬 확장 프로그램)
 
-AI Website Translator는 OpenAI (GPT) 및 Google Gemini와 같은 강력한 AI 모델을 활용하여 웹페이지를 원활하게 번역해주는 크롬 확장 프로그램입니다. 웹사이트의 원래 구조와 서식을 유지하면서 고품질의 문맥에 맞는 번역을 제공합니다.
+Local AI Translator는 **여러분이 직접 실행하는 로컬 LLM**(OpenAI 호환 API)을 활용하여 웹페이지를 번역하고 YouTube 영상을 요약·분석하는 크롬 확장 프로그램입니다. 모든 처리는 로컬 서버에서 이루어지므로 클라우드 API 키가 필요 없고, 텍스트가 외부로 전송되지 않습니다.
+
+> 참고: 이 확장 프로그램은 클라우드(OpenAI/Gemini)가 아니라 `http://localhost:8080/v1` 같은 **로컬 OpenAI 호환 엔드포인트**를 호출합니다. `llama.cpp`의 `llama-server`, LM Studio, Ollama(OpenAI 호환 모드) 등에서 제공하는 `/chat/completions` 엔드포인트와 함께 동작합니다.
 
 ## 주요 기능
 
-- **다양한 AI 모델 지원:** 번역에 사용할 AI 모델로 OpenAI (예: GPT-3.5/GPT-4o) 또는 Google Gemini (예: Gemini 2.0 Flash) 중 하나를 선택할 수 있습니다.
-- **다국어 지원:** 한국어, 영어, 일본어, 스페인어, 중국어, 프랑스어, 독일어 등 다양한 타겟 언어로 웹페이지를 번역할 수 있습니다.
-- **개인정보 보호 및 보안:** 사용자의 API 키는 브라우저의 로컬 저장소에 안전하게 저장되며, 오직 백그라운드 스크립트에서만 안전하게 사용됩니다. (웹페이지에서 직접 접근할 수 없습니다.)
-- **스마트 DOM 파싱:** 원본 HTML 구조, 속성 및 스타일을 보존하면서 번역이 필요한 텍스트 노드만 추출하여 번역합니다 (`<script>`, `<style>`, `<code>` 태그 등은 안전하게 무시합니다).
-- **일괄 처리 (Batch Processing):** API 속도 제한(Rate limits)을 준수하고 체감 성능을 높이기 위해 번역 요청을 여러 청크(Chunks)로 나누어 전송합니다.
+- **페이지 번역:** 현재 페이지의 텍스트 노드만 추출하여 원래 구조·서식을 유지한 채 번역합니다. 화면에 보이는 영역을 먼저 번역(우선순위)하고, 나머지는 백그라운드에서 이어서 처리합니다.
+- **스마트 DOM 파싱:** `<script>`, `<style>`, `<code>`, `<pre>` 등 번역이 불필요한 태그와 숫자·기호만 있는 노드는 건너뜁니다.
+- **YouTube AI companion (사이드바):**
+  - **Summary** — 자막을 기반으로 상세 요약 생성
+  - **Chapters** — 주제별 챕터 분할 + 타임스탬프 클릭 시 해당 시점으로 이동
+  - **Subtitles** — 2분 단위 세그먼트로 자막 표시 및 번역
+  - **Chat** — 영상 내용에 대한 Q&A
+- **자막/텍스트 다운로드:** YouTube 자막 또는 일반 페이지 텍스트를 `.txt`로 저장합니다.
+- **다국어 지원:** 한국어, 영어, 일본어, 스페인어, 중국어, 프랑스어, 독일어.
+- **개인정보 보호:** 로컬 서버 주소는 브라우저 로컬 저장소에 저장되며, 번역/요약 요청은 백그라운드 서비스 워커에서만 전송됩니다.
 
 ## 기술 스택
 
-- **프레임워크:** React 19 + TypeScript
+- **프레임워크:** React 19 + TypeScript (팝업 UI)
 - **번들러:** Vite
-- **스타일링:** Tailwind CSS v4
+- **스타일링:** Tailwind CSS v4 (팝업)
 - **크롬 확장 프로그램 도구:** CRXJS Vite Plugin (Manifest V3)
 
 ## 사전 준비 사항 (Prerequisites)
 
-이 확장 프로그램을 사용하려면 OpenAI 또는 Google Gemini의 API 키가 필요합니다.
+OpenAI 호환 API를 제공하는 로컬 LLM 서버가 필요합니다. 예:
 
-- **OpenAI API Key:** [OpenAI 플랫폼](https://platform.openai.com/api-keys)에서 발급받을 수 있습니다.
-- **Google Gemini API Key:** [Google AI Studio](https://aistudio.google.com/app/apikey)에서 발급받을 수 있습니다.
+- **llama.cpp** — `llama-server -m <model.gguf> --port 8080` (엔드포인트: `http://localhost:8080/v1`)
+- **LM Studio** — Local Server 기능 활성화
+- **Ollama** — OpenAI 호환 엔드포인트(`http://localhost:11434/v1`) 사용
+
+확장 프로그램 팝업의 **Local API URL**에 해당 서버의 base URL(`/v1`까지)을 입력하면 됩니다.
 
 ## 설치 및 실행 방법 (개발 모드)
 
 1. **저장소를 클론합니다:**
+
    ```bash
    git clone https://github.com/your-username/TranslateAI.git
-   cd TranslateAI
+   cd TranslateAI/Chrome_Extension_App
    ```
 
 2. **의존성 패키지를 설치합니다:**
+
    ```bash
    npm install
    ```
 
-3. **개발 서버를 시작합니다:**
+3. **개발 서버(감시 모드)를 실행하거나 프로덕션 빌드를 만듭니다:**
+
    ```bash
-   npm run dev
+   npm run dev     # Vite watch 모드 → dist 폴더에 빌드
+   # 또는
+   npm run build   # 타입 체크(tsc) 후 프로덕션 빌드
    ```
-   *이 명령어는 Vite를 감시(Watch) 모드로 실행하며, 확장 프로그램을 `dist` 폴더에 빌드합니다.*
 
 4. **크롬에 확장 프로그램을 로드합니다:**
-   - Chrome 브라우저를 열고 주소창에 `chrome://extensions/`를 입력하여 이동합니다.
-   - 우측 상단의 **개발자 모드(Developer mode)**를 활성화합니다.
-   - 좌측 상단의 **압축해제된 확장 프로그램을 로드합니다(Load unpacked)** 버튼을 클릭합니다.
-   - `TranslateAI` 프로젝트 디렉토리 내에 생성된 `dist` 폴더를 선택합니다.
+   - `chrome://extensions/`로 이동합니다.
+   - 우측 상단 **개발자 모드(Developer mode)**를 활성화합니다.
+   - **압축해제된 확장 프로그램을 로드합니다(Load unpacked)**를 클릭합니다.
+   - `Chrome_Extension_App/dist` 폴더를 선택합니다.
 
 ## 사용 방법
 
-1. **확장 프로그램 고정:** 크롬 우측 상단 툴바의 퍼즐 조각 아이콘을 클릭하고 "AI Website Translator"를 핀으로 고정하여 쉽게 접근하세요.
-2. **설정 구성:**
-   - 확장 프로그램 아이콘을 클릭하여 팝업을 엽니다.
-   - 선호하는 **AI Provider**(OpenAI 또는 Google Gemini)를 선택합니다.
-   - 선택한 제공자의 **API Key**를 입력합니다.
-   - 원하는 **Target Language (도착 언어)**를 선택합니다.
-   - **Save Settings(설정 저장)** 버튼을 클릭합니다.
-3. **페이지 번역하기:**
-   - 번역하고 싶은 웹페이지로 이동합니다.
-   - 확장 프로그램 팝업을 엽니다.
-   - **Translate Page(페이지 번역)** 버튼을 클릭합니다.
-   - AI가 텍스트를 처리하고 페이지의 내용을 교체할 때까지 잠시 기다립니다!
+1. **로컬 LLM 서버를 먼저 실행**하고, 확장 프로그램 팝업에서 **Local API URL**과 **Target Language**를 설정한 뒤 **Save Settings**를 누릅니다.
+2. **페이지 번역:** 원하는 페이지에서 팝업을 열고 **Translate Page**를 클릭합니다.
+3. **텍스트 다운로드:** **Download Translated Text (Subtitles)** — 페이지 텍스트 또는 YouTube 자막을 `.txt`로 저장합니다.
+4. **YouTube 요약:** YouTube 영상 페이지에서 **Summarize YouTube Video**를 클릭하면 우측 사이드바가 열립니다.
 
 ## 프로젝트 구조
 
-- `src/App.tsx`: 확장 프로그램 팝업(UI)을 위한 메인 React 컴포넌트입니다.
-- `src/background/index.ts`: OpenAI 및 Gemini로 안전하게 API 호출을 처리하는 백그라운드 서비스 워커입니다.
-- `src/content/index.tsx`: 웹페이지에 주입되어 텍스트 노드를 추출하고, 번역된 텍스트로 DOM을 업데이트하는 콘텐츠 스크립트입니다.
-- `manifest.json`: 크롬 확장 프로그램 설정 파일 (Manifest V3)입니다.
-- `vite.config.ts`: 확장 프로그램 빌드를 위한 CRXJS 플러그인이 포함된 Vite 설정 파일입니다.
+- `src/App.tsx` — 팝업 UI (React) 메인 컴포넌트.
+- `src/background/index.ts` — 로컬 LLM 호출(번역/요약/Q&A) 및 YouTube 자막 서버사이드 추출을 담당하는 백그라운드 서비스 워커. YouTube 플레이어 제어(seek/player response)는 `chrome.scripting.executeScript`(MAIN world)로 처리합니다.
+- `src/content/index.tsx` — 페이지에 주입되어 텍스트 노드 추출·치환 및 YouTube 사이드바 UI를 담당하는 콘텐츠 스크립트.
+- `src/lib/transcript.ts` — 자막 트랙 선택·XML 파싱·엔티티 디코딩 등 background/content 공용 헬퍼.
+- `src/lib/markdown.ts` — 사이드바 패널용 안전한(HTML 이스케이프) 마크다운 렌더러.
+- `manifest.json` — 크롬 확장 프로그램 설정 파일 (Manifest V3).
+- `vite.config.ts` — CRXJS 플러그인이 포함된 Vite 설정.
 
 ## 라이선스
 

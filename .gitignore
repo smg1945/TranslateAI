@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Vendored reference copy of the SingleFile extension (not part of the build)
+Reference/
+
+# Local dev scratch / generated output
+test*.js
+test*.cjs
+translated_page_text_*.txt
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

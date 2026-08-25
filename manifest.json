@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AI Website Translator",
+  "name": "Local AI Translator",
   "version": "1.0.0",
-  "description": "Translate web pages seamlessly using OpenAI or Google Gemini.",
+  "description": "Translate web pages and summarize YouTube videos with your own local OpenAI-compatible LLM (llama.cpp, LM Studio, Ollama, etc.). No cloud, no API key.",
   "permissions": [
     "storage",
     "activeTab",

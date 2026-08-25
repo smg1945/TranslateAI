@@ -1,17 +1,16 @@
 import { useState, useEffect } from 'react';
 
 function App() {
-  const [apiKey, setApiKey] = useState('');
-  const [provider, setProvider] = useState('openai'); // openai or gemini
+  const [localApiUrl, setLocalApiUrl] = useState('http://localhost:8080/v1');
   const [targetLang, setTargetLang] = useState('ko');
   const [status, setStatus] = useState('');
+  const [showingTranslation, setShowingTranslation] = useState(true);
 
   useEffect(() => {
     // Load saved settings
     if (chrome && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get(['apiKey', 'provider', 'targetLang'], (result) => {
-        if (result.apiKey) setApiKey(result.apiKey as string);
-        if (result.provider) setProvider(result.provider as string);
+      chrome.storage.local.get(['localApiUrl', 'targetLang'], (result) => {
+        if (result.localApiUrl) setLocalApiUrl(result.localApiUrl as string);
         if (result.targetLang) setTargetLang(result.targetLang as string);
       });
     }
@@ -19,7 +18,7 @@ function App() {
 
   const handleSave = () => {
     if (chrome && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.set({ apiKey, provider, targetLang }, () => {
+      chrome.storage.local.set({ localApiUrl, targetLang }, () => {
         setStatus('Settings saved!');
         setTimeout(() => setStatus(''), 2000);
       });
@@ -33,49 +32,93 @@ function App() {
     if (chrome && chrome.tabs) {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (tab.id) {
-        // Send message to content script to trigger translation
-        chrome.tabs.sendMessage(tab.id, { type: 'START_TRANSLATE', targetLang, provider }, (response) => {
+        chrome.tabs.sendMessage(tab.id, { type: 'START_TRANSLATE', targetLang }, () => {
           if (chrome.runtime.lastError) {
             setStatus('Error: Refresh the page and try again.');
           } else {
              setStatus('Translation started!');
+             setTimeout(() => setStatus(''), 2000);
           }
         });
       }
-    } else {
-      setStatus('Tabs API not available.');
+    }
+  };
+
+  const handleDownloadSubtitles = async () => {
+    if (chrome && chrome.tabs) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'DOWNLOAD_SUBTITLES' }, () => {
+          if (chrome.runtime.lastError) {
+            setStatus('Error: Refresh the page and try again.');
+          } else {
+             setStatus('Download triggered!');
+             setTimeout(() => setStatus(''), 2000);
+          }
+        });
+      }
+    }
+  };
+
+  const handleToggleTranslation = async () => {
+    if (chrome && chrome.tabs) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'TOGGLE_TRANSLATION' }, (response) => {
+          if (chrome.runtime.lastError) {
+            setStatus('Error: Refresh the page and try again.');
+          } else if (response && typeof response.total === 'number') {
+            if (response.total === 0) {
+              setStatus('Nothing translated on this page yet.');
+            } else {
+              setShowingTranslation(response.showingTranslation);
+              setStatus(response.showingTranslation ? 'Showing translation.' : 'Showing original.');
+            }
+            setTimeout(() => setStatus(''), 2000);
+          }
+        });
+      }
+    }
+  };
+
+  const handleSummarizeYouTube = async () => {
+    if (chrome && chrome.tabs) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab.url && !tab.url.includes('youtube.com/watch')) {
+        setStatus('Please navigate to a YouTube video first.');
+        return;
+      }
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'SUMMARIZE_YOUTUBE', targetLang }, () => {
+          if (chrome.runtime.lastError) {
+            setStatus('Error: Refresh the YouTube page and try again.');
+          } else {
+             setStatus('Summary started! Check the sidebar.');
+             setTimeout(() => setStatus(''), 2000);
+          }
+        });
+      }
     }
   };
 
   return (
     <div className="w-full h-full p-4 bg-white flex flex-col gap-4 text-sm font-sans">
-      <h1 className="text-xl font-bold text-gray-800">AI Translator</h1>
+      <h1 className="text-xl font-bold text-gray-800">Local AI Translator</h1>
       
       <div className="flex flex-col gap-1">
-        <label className="font-semibold text-gray-600">AI Provider</label>
-        <select 
-          value={provider} 
-          onChange={(e) => setProvider(e.target.value)}
-          className="p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Google Gemini</option>
-        </select>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label className="font-semibold text-gray-600">API Key</label>
+        <label className="font-semibold text-gray-600">Local API URL</label>
         <input 
-          type="password" 
-          value={apiKey} 
-          onChange={(e) => setApiKey(e.target.value)} 
-          placeholder="Enter your API key"
+          type="text" 
+          value={localApiUrl} 
+          onChange={(e) => setLocalApiUrl(e.target.value)} 
+          placeholder="http://localhost:8080/v1"
           className="p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        <span className="text-xs text-gray-500">Must be OpenAI API compatible (e.g., llama-server or LM Studio)</span>
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="font-semibold text-gray-600">Target Language</label>
+        <label className="font-semibold text-gray-600">Target Language (Summary & Translation)</label>
         <select 
           value={targetLang} 
           onChange={(e) => setTargetLang(e.target.value)}
@@ -100,14 +143,40 @@ function App() {
 
       <hr className="my-2" />
 
-      <button 
-        onClick={handleTranslate}
-        className="bg-blue-600 text-white font-semibold py-2 rounded hover:bg-blue-500 transition-colors"
-      >
-        Translate Page
-      </button>
+      <div className="grid grid-cols-1 gap-2">
+        <button
+          onClick={handleTranslate}
+          className="bg-blue-600 text-white font-semibold py-2 rounded hover:bg-blue-500 transition-colors"
+        >
+          Translate Page
+        </button>
 
-      {status && <p className="text-center text-xs text-green-600 mt-2">{status}</p>}
+        <button
+          onClick={handleToggleTranslation}
+          className="bg-slate-200 text-slate-800 font-semibold py-2 rounded hover:bg-slate-300 transition-colors"
+        >
+          {showingTranslation ? 'Show Original' : 'Show Translation'}
+        </button>
+
+        <button
+          onClick={handleDownloadSubtitles}
+          className="bg-green-600 text-white font-semibold py-2 rounded hover:bg-green-500 transition-colors"
+        >
+          Download Translated Text (Subtitles)
+        </button>
+
+        <button 
+          onClick={handleSummarizeYouTube}
+          className="bg-red-600 text-white font-semibold py-2 rounded hover:bg-red-500 transition-colors flex items-center justify-center gap-2"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M8.051 1.999h.089c.822.003 4.987.033 6.11.335a2.01 2.01 0 0 1 1.415 1.42c.101.38.172.883.22 1.402l.01.104.022.26.008.104c.065.914.073 1.77.074 1.957v.075c-.001.194-.01 1.052-.072 1.972l-.008.104-.022.26-.01.104c-.048.519-.119 1.023-.22 1.402a2.007 2.007 0 0 1-1.415 1.42c-1.16.312-5.569.334-6.18.335h-.142c-.309 0-1.587-.006-2.927-.052l-.17-.006-.087-.004-.171-.007-.171-.007c-1.11-.049-2.167-.128-2.654-.26a2.007 2.007 0 0 1-1.415-1.419c-.111-.417-.185-.986-.235-1.558L.09 9.82l-.008-.104A31.4 31.4 0 0 1 0 7.68v-.123c.002-.215.01-.958.064-1.778l.007-.103.003-.052.008-.104.022-.26.01-.104c.048-.519.119-1.023.22-1.402a2.007 2.007 0 0 1 1.415-1.42c.487-.13 1.544-.21 2.654-.26l.17-.007.172-.006.086-.003.171-.007A99.788 99.788 0 0 1 7.858 2h.193zM6.4 5.209v4.818l4.157-2.408L6.4 5.209z"/>
+          </svg>
+          Summarize YouTube Video
+        </button>
+      </div>
+
+      {status && <p className="text-center text-xs text-gray-600 mt-2 font-medium">{status}</p>}
     </div>
   );
 }
